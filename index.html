@@ -72,13 +72,17 @@ select{
 }
 .paper{
   width:100%;max-width:1250px;height:100%;overflow:hidden;position:relative;
-  border-radius:22px;background:var(--paper);box-shadow:var(--shadow);
-  border:1px solid var(--border);transition:background .25s,border .25s;
+  border-radius:22px;background:transparent;box-shadow:var(--shadow);
+  border:1px solid var(--border);touch-action:none
+}
+.sheet{
+  position:absolute;inset:0;width:100%;height:100%;
+  overflow:hidden;background:var(--paper);
+  transform-origin:0 0;will-change:transform;
   touch-action:none
 }
 #canvas{
   display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;
-  transform-origin:0 0;will-change:transform
 }
 .toolbar{
   position:fixed;z-index:40;bottom:max(20px,env(safe-area-inset-bottom));
@@ -204,7 +208,9 @@ input[type=range]{width:75px;accent-color:var(--accent);flex-shrink:0}
 
 <main class="workspace">
   <div class="paper" id="paper">
-    <canvas id="canvas"></canvas>
+    <div class="sheet" id="sheet">
+      <canvas id="canvas"></canvas>
+    </div>
   </div>
 </main>
 
@@ -243,6 +249,7 @@ const $ = id => document.getElementById(id);
 const canvas = $("canvas");
 const ctx = canvas.getContext("2d");
 const paper = $("paper");
+const sheet = $("sheet");
 
 const STORAGE = "lumi-notes-v3";
 const THEME_STORAGE = "lumi-notes-theme";
@@ -260,7 +267,7 @@ let dpr = 1;
 let logicalWidth = 1;
 let logicalHeight = 1;
 
-// Масштабирование
+// Масштабирование всего листа
 let zoom = 1;
 let panX = 0;
 let panY = 0;
@@ -301,7 +308,6 @@ zoomCheckbox.addEventListener("change", () => {
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   $("themeButton").textContent = theme === "dark" ? "☀" : "☾";
-  $("theme-color");
   const meta = document.querySelector('meta[name="theme-color"]');
   meta.content = theme === "dark" ? "#17161d" : "#f5f3f8";
   try { localStorage.setItem(THEME_STORAGE, theme); } catch(e) {}
@@ -358,25 +364,27 @@ function saveData() {
   }, 350);
 }
 
-// Бумага
+// Бумага — фон теперь находится на том же элементе, что и холст
 function applyPaper() {
   const page = pages[currentPage];
-  paper.style.backgroundColor = page.background;
-  paper.style.backgroundImage = "none";
+
+  sheet.style.backgroundColor = page.background;
+  sheet.style.backgroundImage = "none";
 
   if (page.type === "grid") {
-    paper.style.backgroundImage =
+    sheet.style.backgroundImage =
       "linear-gradient(#00000012 1px,transparent 1px),linear-gradient(90deg,#00000012 1px,transparent 1px)";
-    paper.style.backgroundSize = "25px 25px";
+    sheet.style.backgroundSize = "25px 25px";
   }
   if (page.type === "lines") {
-    paper.style.backgroundImage =
+    sheet.style.backgroundImage =
       "repeating-linear-gradient(to bottom,transparent 0px,transparent 30px,#00000013 31px)";
   }
   if (page.type === "dots") {
-    paper.style.backgroundImage = "radial-gradient(#00000035 1px,transparent 1px)";
-    paper.style.backgroundSize = "22px 22px";
+    sheet.style.backgroundImage = "radial-gradient(#00000035 1px,transparent 1px)";
+    sheet.style.backgroundSize = "22px 22px";
   }
+
   $("paperType").value = page.type;
   $("paperColor").value = page.background;
 }
@@ -454,9 +462,10 @@ const observer = new ResizeObserver(resizeCanvas);
 observer.observe(paper);
 window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 250));
 
-// Преобразование координат масштаба
+// Масштабирование всего листа вместе с фоном и записями
 function applyZoom() {
-  canvas.style.transform = `translate(${panX}px,${panY}px) scale(${zoom})`;
+  sheet.style.transform =
+    `translate(${panX}px, ${panY}px) scale(${zoom})`;
 }
 
 function getPoint(e) {
@@ -694,7 +703,7 @@ $("paperColor").oninput = e => {
   applyPaper();saveData();
 };
 
-// Изображение для экспорта — без экранного масштаба
+// Изображение для экспорта
 function makePageImage(page) {
   const out = document.createElement("canvas");
   out.width = Math.max(1,Math.round(logicalWidth*dpr));
