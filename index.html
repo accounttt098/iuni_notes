@@ -508,31 +508,33 @@ $("pen").onclick = () => selectTool("pen");
 $("eraser").onclick = () => selectTool("eraser");
 
 // Обработка касаний и пера
+// Обработка касаний, рисования и масштабирования
 canvas.addEventListener("pointerdown", e => {
-  if (e.pointerType === "touch") {
-    if (zoomEnabled) {
-      e.preventDefault();
-      activeTouches.set(e.pointerId, getTouchPosition(e));
-      try { canvas.setPointerCapture(e.pointerId); } catch(err) {}
+  if (e.pointerType === "touch" && zoomEnabled) {
+    e.preventDefault();
 
-      if (activeTouches.size === 2) {
-        suppressTouchDrawing = true;
-        finishStroke();
+    activeTouches.set(e.pointerId, getTouchPosition(e));
 
-        const pts = [...activeTouches.values()];
-        const mid = midpoint(pts[0],pts[1]);
+    try { canvas.setPointerCapture(e.pointerId); } catch(err) {}
 
-        pinchStartDistance = distance(pts[0],pts[1]);
-        pinchStartZoom = zoom;
-        pinchStartPanX = panX;
-        pinchStartPanY = panY;
-        pinchStartMidX = mid.x;
-        pinchStartMidY = mid.y;
-      }
+    if (activeTouches.size === 2) {
+      suppressTouchDrawing = true;
+      finishStroke();
+
+      const pts = [...activeTouches.values()];
+      const mid = midpoint(pts[0], pts[1]);
+
+      pinchStartDistance = distance(pts[0], pts[1]);
+      pinchStartZoom = zoom;
+      pinchStartPanX = panX;
+      pinchStartPanY = panY;
+      pinchStartMidX = mid.x;
+      pinchStartMidY = mid.y;
+
       return;
     }
 
-    if (pencilOnly.checked) return;
+    if (activeTouches.size > 1 || pencilOnly.checked) return;
   }
 
   if (pencilOnly.checked && e.pointerType !== "pen") return;
@@ -540,6 +542,7 @@ canvas.addEventListener("pointerdown", e => {
   if (e.pointerType === "touch" && suppressTouchDrawing) return;
 
   e.preventDefault();
+
   try { canvas.setPointerCapture(e.pointerId); } catch(err) {}
 
   drawing = true;
@@ -547,10 +550,10 @@ canvas.addEventListener("pointerdown", e => {
 
   currentStroke = {
     tool,
-    color:$("inkColor").value,
-    size:Number($("size").value) *
+    color: $("inkColor").value,
+    size: Number($("size").value) *
       (e.pointerType === "pen" ? 0.5 + point.pressure : 1),
-    points:[point]
+    points: [point]
   };
 
   pages[currentPage].strokes.push(currentStroke);
@@ -561,17 +564,16 @@ canvas.addEventListener("pointerdown", e => {
 
 canvas.addEventListener("pointermove", e => {
   if (e.pointerType === "touch" && activeTouches.has(e.pointerId)) {
-    if (!zoomEnabled) return;
-    e.preventDefault();
+    activeTouches.set(e.pointerId, getTouchPosition(e));
 
-    activeTouches.set(e.pointerId,getTouchPosition(e));
+    if (activeTouches.size === 2 && zoomEnabled && pinchStartDistance > 0) {
+      e.preventDefault();
 
-    if (activeTouches.size === 2 && pinchStartDistance > 0) {
       const pts = [...activeTouches.values()];
-      const mid = midpoint(pts[0],pts[1]);
-      const dist = distance(pts[0],pts[1]);
+      const mid = midpoint(pts[0], pts[1]);
+      const dist = distance(pts[0], pts[1]);
 
-      const nextZoom = Math.min(4,Math.max(0.5,
+      const nextZoom = Math.min(4, Math.max(0.5,
         pinchStartZoom * dist / pinchStartDistance));
 
       const ratio = nextZoom / pinchStartZoom;
@@ -579,39 +581,55 @@ canvas.addEventListener("pointermove", e => {
       panX = mid.x - (pinchStartMidX - pinchStartPanX) * ratio;
       panY = mid.y - (pinchStartMidY - pinchStartPanY) * ratio;
       zoom = nextZoom;
+
       applyZoom();
+      return;
     }
-    return;
+
+    if (suppressTouchDrawing || pencilOnly.checked) return;
   }
 
   if (!drawing || !currentStroke) return;
+
   e.preventDefault();
 
   const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+
   for (const item of events) {
     const point = getPoint(item);
     currentStroke.points.push(point);
 
     if (item.pointerType === "pen") {
-      currentStroke.size = Number($("size").value) * (0.5 + point.pressure);
+      currentStroke.size = Number($("size").value) *
+        (0.5 + point.pressure);
     }
   }
+
   render();
 });
 
 function stopPointer(e) {
   if (e.pointerType === "touch" && activeTouches.has(e.pointerId)) {
     activeTouches.delete(e.pointerId);
-    if (activeTouches.size < 2) pinchStartDistance = 0;
-    if (activeTouches.size === 0) suppressTouchDrawing = false;
+
+    if (activeTouches.size < 2) {
+      pinchStartDistance = 0;
+    }
+
+    if (activeTouches.size === 0) {
+      suppressTouchDrawing = false;
+      finishStroke();
+    }
+
     return;
   }
+
   finishStroke();
 }
 
-canvas.addEventListener("pointerup",stopPointer);
-canvas.addEventListener("pointercancel",stopPointer);
-canvas.addEventListener("lostpointercapture",stopPointer);
+canvas.addEventListener("pointerup", stopPointer);
+canvas.addEventListener("pointercancel", stopPointer);
+canvas.addEventListener("lostpointercapture", stopPointer);
 
 // Отмена и повтор
 function updateHistoryButtons() {
