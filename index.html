@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -70,20 +69,27 @@ select{
   flex:1;min-height:0;padding:18px 22px 100px;display:flex;
   justify-content:center;position:relative
 }
+
+/* Рабочая область остаётся неподвижной */
 .paper{
   width:100%;max-width:1250px;height:100%;overflow:hidden;position:relative;
-  border-radius:22px;background:transparent;box-shadow:var(--shadow);
-  border:1px solid var(--border);touch-action:none
+  border-radius:22px;background:var(--paper);box-shadow:var(--shadow);
+  border:1px solid var(--border);touch-action:none;
+  background-repeat:repeat;
+  background-position:0 0;
 }
+
+/* Содержимое холста */
 .sheet{
   position:absolute;inset:0;width:100%;height:100%;
-  overflow:hidden;background:var(--paper);
-  transform-origin:0 0;will-change:transform;
-  touch-action:none
+  overflow:hidden;background:transparent;touch-action:none;
 }
+
 #canvas{
   display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;
+  transform-origin:0 0;will-change:transform;
 }
+
 .toolbar{
   position:fixed;z-index:40;bottom:max(20px,env(safe-area-inset-bottom));
   left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;
@@ -267,7 +273,6 @@ let dpr = 1;
 let logicalWidth = 1;
 let logicalHeight = 1;
 
-// Масштабирование всего листа
 let zoom = 1;
 let panX = 0;
 let panY = 0;
@@ -364,29 +369,32 @@ function saveData() {
   }, 350);
 }
 
-// Бумага — фон теперь находится на том же элементе, что и холст
+// Фон бумаги остаётся на рабочей области
 function applyPaper() {
   const page = pages[currentPage];
 
-  sheet.style.backgroundColor = page.background;
-  sheet.style.backgroundImage = "none";
+  paper.style.backgroundColor = page.background;
+  paper.style.backgroundImage = "none";
 
   if (page.type === "grid") {
-    sheet.style.backgroundImage =
+    paper.style.backgroundImage =
       "linear-gradient(#00000012 1px,transparent 1px),linear-gradient(90deg,#00000012 1px,transparent 1px)";
-    sheet.style.backgroundSize = "25px 25px";
   }
+
   if (page.type === "lines") {
-    sheet.style.backgroundImage =
+    paper.style.backgroundImage =
       "repeating-linear-gradient(to bottom,transparent 0px,transparent 30px,#00000013 31px)";
   }
+
   if (page.type === "dots") {
-    sheet.style.backgroundImage = "radial-gradient(#00000035 1px,transparent 1px)";
-    sheet.style.backgroundSize = "22px 22px";
+    paper.style.backgroundImage =
+      "radial-gradient(#00000035 1px,transparent 1px)";
   }
 
   $("paperType").value = page.type;
   $("paperColor").value = page.background;
+
+  applyZoom();
 }
 
 // Рисование линий
@@ -439,7 +447,7 @@ function render() {
   }
 }
 
-// Размер холста
+// Размер рабочей области всегда остаётся прежним
 function resizeCanvas() {
   const width = paper.clientWidth;
   const height = paper.clientHeight;
@@ -462,17 +470,34 @@ const observer = new ResizeObserver(resizeCanvas);
 observer.observe(paper);
 window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 250));
 
-// Масштабирование всего листа вместе с фоном и записями
+// Масштабируется только содержимое холста
 function applyZoom() {
-  sheet.style.transform =
+  canvas.style.transform =
     `translate(${panX}px, ${panY}px) scale(${zoom})`;
+
+  const page = pages[currentPage];
+  const size = page.type === "grid" ? 25 :
+               page.type === "lines" ? 31 :
+               page.type === "dots" ? 22 : 0;
+
+  if (size) {
+    paper.style.backgroundSize =
+      `${size * zoom}px ${size * zoom}px`;
+  } else {
+    paper.style.backgroundSize = "auto";
+  }
+
+  paper.style.backgroundPosition =
+    `${panX}px ${panY}px`;
 }
 
+// Координаты учитывают масштаб и перемещение
 function getPoint(e) {
-  const rect = canvas.getBoundingClientRect();
+  const rect = paper.getBoundingClientRect();
+
   return {
-    x: (e.clientX - rect.left) / rect.width,
-    y: (e.clientY - rect.top) / rect.height,
+    x: (e.clientX - rect.left - panX) / (logicalWidth * zoom),
+    y: (e.clientY - rect.top - panY) / (logicalHeight * zoom),
     pressure: e.pressure || 0.5
   };
 }
@@ -507,7 +532,6 @@ function selectTool(value) {
 $("pen").onclick = () => selectTool("pen");
 $("eraser").onclick = () => selectTool("eraser");
 
-// Обработка касаний и пера
 // Обработка касаний, рисования и масштабирования
 canvas.addEventListener("pointerdown", e => {
   if (e.pointerType === "touch" && zoomEnabled) {
