@@ -439,15 +439,18 @@ function drawStroke(target, stroke, width, height) {
 }
 
 function render() {
-  if (!logicalWidth || !logicalHeight) return;
+  if (!logicalWidth || !logicalHeight || !canvas.width || !canvas.height) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, logicalWidth, logicalHeight);
+  // Очищаем весь виртуальный холст, а не только исходную область страницы.
+  ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
   for (const stroke of pages[currentPage].strokes) {
+    // Координаты штрихов остаются привязаны к исходному размеру листа.
+    // За счёт увеличенного bitmap можно рисовать и за его прежними границами.
     drawStroke(ctx, stroke, logicalWidth, logicalHeight);
   }
 }
 
-// Размер рабочей области всегда остаётся прежним
+// При уменьшении масштаба расширяем виртуальный холст, чтобы он покрывал весь лист.
 function resizeCanvas() {
   const width = paper.clientWidth;
   const height = paper.clientHeight;
@@ -457,13 +460,8 @@ function resizeCanvas() {
   logicalWidth = width;
   logicalHeight = height;
 
-  canvas.width = Math.round(width * dpr);
-  canvas.height = Math.round(height * dpr);
-  canvas.style.width = width + "px";
-  canvas.style.height = height + "px";
-
-  render();
   applyZoom();
+  render();
 }
 
 const observer = new ResizeObserver(resizeCanvas);
@@ -472,8 +470,29 @@ window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 250)
 
 // Масштабируется только содержимое холста
 function applyZoom() {
+  // При zoom < 1 canvas физически расширяется. Иначе браузер обрезает
+  // рисование по старым границам bitmap, даже если события приходят с paper.
+  const expand = Math.max(1, 1 / zoom);
+  const virtualWidth = Math.ceil(logicalWidth * expand);
+  const virtualHeight = Math.ceil(logicalHeight * expand);
+  const pixelWidth = Math.max(1, Math.round(virtualWidth * dpr));
+  const pixelHeight = Math.max(1, Math.round(virtualHeight * dpr));
+  let resized = false;
+
+  if (canvas.width !== pixelWidth) {
+    canvas.width = pixelWidth;
+    resized = true;
+  }
+  if (canvas.height !== pixelHeight) {
+    canvas.height = pixelHeight;
+    resized = true;
+  }
+  canvas.style.width = virtualWidth + "px";
+  canvas.style.height = virtualHeight + "px";
   canvas.style.transform =
     `translate(${panX}px, ${panY}px) scale(${zoom})`;
+
+  if (resized && pages.length) render();
 
   const page = pages[currentPage];
   const size = page.type === "grid" ? 25 :
