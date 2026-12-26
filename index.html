@@ -440,16 +440,17 @@ function drawStroke(target, stroke, width, height) {
 
 function render() {
   if (!logicalWidth || !logicalHeight || !canvas.width || !canvas.height) return;
+
+  const worldWidth = canvas.width / dpr;
+  const worldHeight = canvas.height / dpr;
+
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // Очищаем весь виртуальный холст, а не только исходную область страницы.
-  ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+  ctx.clearRect(0, 0, worldWidth, worldHeight);
+
   for (const stroke of pages[currentPage].strokes) {
-    // Координаты штрихов остаются привязаны к исходному размеру листа.
-    // За счёт увеличенного bitmap можно рисовать и за его прежними границами.
-    drawStroke(ctx, stroke, logicalWidth, logicalHeight);
+    drawStroke(ctx, stroke, worldWidth, worldHeight);
   }
 }
-
 // При уменьшении масштаба расширяем виртуальный холст, чтобы он покрывал весь лист.
 function resizeCanvas() {
   const width = paper.clientWidth;
@@ -513,10 +514,11 @@ function applyZoom() {
 // Координаты учитывают масштаб и перемещение
 function getPoint(e) {
   const rect = paper.getBoundingClientRect();
+  const scale = Math.max(1, zoom);
 
   return {
-    x: (e.clientX - rect.left - panX) / (logicalWidth * zoom),
-    y: (e.clientY - rect.top - panY) / (logicalHeight * zoom),
+    x: (e.clientX - rect.left - panX) / (logicalWidth * scale),
+    y: (e.clientY - rect.top - panY) / (logicalHeight * scale),
     pressure: e.pressure || 0.5
   };
 }
