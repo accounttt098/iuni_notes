@@ -65,31 +65,27 @@ select{
   width:42px;height:42px;border:1px solid var(--border);background:var(--button);
   border-radius:14px;display:grid;place-items:center;font-size:19px
 }
-.workspace{
-  flex:1;min-height:0;padding:18px 22px 100px;display:flex;
-  justify-content:center;position:relative
-}
 
-/* Рабочая область остаётся неподвижной */
+/* Рабочая область на всю доступную площадь */
+.workspace{
+  flex:1;min-height:0;width:100%;padding:8px 8px 100px;display:flex;
+  justify-content:stretch;align-items:stretch;position:relative
+}
 .paper{
-  width:100%;max-width:1250px;height:100%;overflow:hidden;position:relative;
-  border-radius:22px;background:var(--paper);box-shadow:var(--shadow);
+  width:100%;max-width:none;height:100%;flex:1;overflow:hidden;position:relative;
+  border-radius:12px;background:var(--paper);box-shadow:var(--shadow);
   border:1px solid var(--border);touch-action:none;
   background-repeat:repeat;
   background-position:0 0;
 }
-
-/* Содержимое холста */
 .sheet{
   position:absolute;inset:0;width:100%;height:100%;
   overflow:hidden;background:transparent;touch-action:none;
 }
-
 #canvas{
   display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;
   transform-origin:0 0;will-change:transform;
 }
-
 .toolbar{
   position:fixed;z-index:40;bottom:max(20px,env(safe-area-inset-bottom));
   left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;
@@ -155,8 +151,8 @@ input[type=range]{width:75px;accent-color:var(--accent);flex-shrink:0}
   .logo{font-size:20px}
   .header-actions{gap:6px}
   .status{display:none}
-  .workspace{padding:8px 8px 88px}
-  .paper{border-radius:16px}
+  .workspace{padding:4px 4px 82px}
+  .paper{width:100%;max-width:none;border-radius:10px}
   .toolbar{bottom:max(10px,env(safe-area-inset-bottom));padding:7px;gap:2px;
     border-radius:18px;max-width:calc(100vw - 14px)}
   .tool{width:39px;height:40px;font-size:19px}
@@ -224,11 +220,9 @@ input[type=range]{width:75px;accent-color:var(--accent);flex-shrink:0}
   <label class="pencil-toggle" title="Рисовать только Apple Pencil">
     <input type="checkbox" id="pencilOnly"><span>Pencil</span>
   </label>
-
   <label class="zoom-toggle" title="Разрешить масштабирование двумя пальцами">
     <input type="checkbox" id="zoomEnabled"><span>Zoom</span>
   </label>
-
   <button class="tool active" id="pen" title="Перо">✎</button>
   <button class="tool" id="eraser" title="Ластик">◇</button>
   <div class="separator"></div>
@@ -369,7 +363,7 @@ function saveData() {
   }, 350);
 }
 
-// Фон бумаги остаётся на рабочей области
+// Фон бумаги
 function applyPaper() {
   const page = pages[currentPage];
 
@@ -447,7 +441,7 @@ function render() {
   }
 }
 
-// Размер рабочей области всегда остаётся прежним
+// Размер холста подстраивается под всю рабочую область
 function resizeCanvas() {
   const width = paper.clientWidth;
   const height = paper.clientHeight;
